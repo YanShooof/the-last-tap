@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Last Tap — Scene & Voice Checker</title>
+<style>
+  :root{
+    --bg:#0d1321;
+    --panel:#151e31;
+    --panel2:#1b263d;
+    --line:#283654;
+    --text:#eef2ff;
+    --muted:#9aa8c7;
+    --adam:#f2b23e;
+    --leo:#e5584e;
+    --narr:#b388ff;
+    --real:#34d399;
+    --real-bg:#064e3b88;
+    --ai:#fbbf24;
+    --ai-bg:#78350f66;
+    --accent:#38bdf8;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    padding-bottom:110px;
+  }
+  a{color:inherit;text-decoration:none}
+  .topbar{
+    position:sticky;top:0;z-index:20;
+    background:#0d1321ee;
+    backdrop-filter:blur(12px);
+    border-bottom:1px solid var(--line);
+    padding:12px 16px;
+  }
+  .wrap{max-width:1100px;margin:0 auto}
+  .title-row{
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
+    margin-bottom:10px;
+  }
+  .title-row h1{margin:0;font-size:20px;display:flex;align-items:center;gap:8px}
+  .stats{font-size:13px;color:var(--muted)}
+  .stats b{color:var(--real)}
+  .stats .ai{color:var(--ai)}
+  .controls{
+    display:flex;flex-wrap:wrap;gap:6px;align-items:center;
+  }
+  button,.btn{
+    font:600 13px system-ui,sans-serif;
+    border:1px solid var(--line);
+    background:var(--panel2);
+    color:var(--text);
+    padding:7px 11px;
+    border-radius:8px;
+    cursor:pointer;
+    display:inline-flex;align-items:center;gap:5px;
+    transition:background .15s,border-color .15s,transform .05s;
+  }
+  button:hover,.btn:hover{background:#233150;border-color:#3b4f7a}
+  button:active,.btn:active{transform:translateY(1px)}
+  button.active{background:var(--accent);color:#06121f;border-color:var(--accent)}
+  button.primary{background:#22c55e;color:#052010;border-color:#22c55e}
+  button.primary:hover{background:#16a34a}
+  button.stop{background:#ef4444;color:#fff;border-color:#ef4444}
+  .btn.game{background:var(--adam);color:#1d1404;border-color:var(--adam)}
+  .sep{width:1px;height:22px;background:var(--line);margin:0 2px}
+  #verifyResult{
+    margin-top:8px;font-size:13px;padding:7px 12px;border-radius:8px;
+    background:var(--panel2);border:1px solid var(--line);display:none;
+  }
+  #verifyResult.ok{display:block;border-color:var(--real);color:var(--real);background:#064e3b55}
+  #verifyResult.err{display:block;border-color:#ef4444;color:#fca5a5;background:#7f1d1d55}
+  #verifyResult.run{display:block;border-color:var(--accent);color:var(--accent)}
+  .jump-bar{
+    display:flex;gap:5px;flex-wrap:wrap;padding:12px 16px 0;
+  }
+  .jump-bar a{
+    font-size:12px;padding:4px 8px;border-radius:6px;
+    background:var(--panel);border:1px solid var(--line);color:var(--muted);
+  }
+  .jump-bar a:hover{color:var(--text);border-color:var(--accent)}
+  main{padding:14px 16px}
+  .scene{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:12px;
+    overflow:hidden;
+    margin-bottom:16px;
+    scroll-margin-top:155px;
+  }
+  .theme-bar{height:6px;width:100%}
+  .scene-head{
+    padding:12px 14px;
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;
+    border-bottom:1px solid var(--line);
+    background:#172136;
+  }
+  .scene-title{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .lv-num{
+    font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;
+    background:#0006;color:var(--accent);border:1px solid #38bdf844;
+  }
+  .scene-title h2{margin:0;font-size:17px}
+  .scene-title .he-name{color:var(--muted);font-size:15px;direction:rtl}
+  .badge{
+    font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;
+    background:#283654;color:#cbd5e1;text-transform:uppercase;letter-spacing:.03em;
+  }
+  .badge.boss{background:#7f1d1d;color:#fecaca}
+  .badge.free{background:#0c4a6e;color:#bae6fd}
+  .badge.power{background:#4c1d95;color:#ddd6fe}
+  .badge.moon{background:#1e3a8a;color:#bfdbfe}
+  .badge.storm{background:#312e81;color:#e0e7ff}
+  .badge.finale{background:#78350f;color:#fde68a}
+  .badge.open{background:#14532d;color:#bbf7d0}
+  .badge.cond{background:#374151;color:#f3f4f6}
+  .scene-meta{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+  .group-head{
+    padding:7px 14px;font-size:12px;font-weight:600;color:var(--muted);
+    background:#121a2b;border-bottom:1px solid #1e2942;
+    display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;
+  }
+  .row{
+    display:grid;
+    grid-template-columns:42px 1fr auto;
+    gap:10px;
+    align-items:center;
+    padding:10px 14px;
+    border-bottom:1px solid #1e2942;
+    transition:background .12s;
+  }
+  .row:last-child{border-bottom:0}
+  .row:hover{background:#1b263d88}
+  .row.playing{background:#1e3a5f99;outline:1px solid var(--accent);outline-offset:-1px}
+  .play-btn{
+    width:36px;height:36px;padding:0;justify-content:center;border-radius:50%;
+    font-size:14px;background:var(--panel2);
+  }
+  .row.playing .play-btn{background:var(--accent);color:#06121f;border-color:var(--accent)}
+  .line-body{min-width:0}
+  .line-top{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:4px}
+  .sp{font-size:11px;font-weight:700;padding:2px 7px;border-radius:5px;color:#111}
+  .sp.A{background:var(--adam)}
+  .sp.L{background:var(--leo);color:#fff}
+  .sp.N{background:var(--narr);color:#120b21}
+  .src-badge{font-size:11px;font-weight:600;padding:2px 7px;border-radius:5px}
+  .src-badge.real{background:var(--real-bg);color:var(--real);border:1px solid #34d39955}
+  .src-badge.ai{background:var(--ai-bg);color:var(--ai);border:1px solid #fbbf2455}
+  .fx-tag{font-size:11px;color:#c4b5fd;background:#4c1d9566;padding:1px 6px;border-radius:4px}
+  .file-tag{font:11px ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--muted)}
+  .he-txt{font-size:16px;font-weight:500;direction:rtl;text-align:right;margin-bottom:2px}
+  .en-txt{font-size:13px;color:var(--muted)}
+  .src-raw{font:11px ui-monospace,Consolas,monospace;color:#6ee7b7aa;margin-top:2px}
+  .row-right{text-align:right;font-size:11px;color:var(--muted);min-width:70px}
+  .progress{height:3px;background:#283654;border-radius:2px;margin-top:6px;overflow:hidden;display:none}
+  .row.playing .progress{display:block}
+  .progress > i{display:block;height:100%;width:0%;background:var(--accent)}
+  #nowbar{
+    position:fixed;bottom:14px;left:50%;transform:translateX(-50%);
+    width:min(94vw,860px);
+    background:#000e;border:1px solid #38bdf877;border-radius:12px;
+    padding:10px 16px;z-index:30;
+    box-shadow:0 10px 30px #000b;
+    display:none;align-items:center;gap:12px;
+  }
+  #nowbar.show{display:flex}
+  #nowText{flex:1;min-width:0}
+  #nowMain{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #nowSub{font-size:12px;color:var(--muted)}
+  .empty{text-align:center;color:var(--muted);padding:40px 16px}
+  @media (max-width:640px){
+    .row{grid-template-columns:38px 1fr}
+    .row-right{display:none}
+    .he-txt{text-align:right}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap">
+    <div class="title-row">
+      <h1>🎧 The Last Tap — Scene &amp; Voice Checker</h1>
+      <div class="stats" id="statsLine"></div>
+    </div>
+    <div class="controls">
+      <button id="langHe" class="active">עברית (voices-he.js)</button>
+      <button id="langEn">English (voices-en.js)</button>
+      <span class="sep"></span>
+      <button data-f="all" class="active">All</button>
+      <button data-f="real">🎙️ Real</button>
+      <button data-f="ai">🤖 AI Fallback</button>
+      <button data-f="A">Adam</button>
+      <button data-f="L">Leo</button>
+      <button data-f="N">Narrator</button>
+      <span class="sep"></span>
+      <button id="playAll" class="primary">▶ Play All</button>
+      <button id="stopAll" class="stop">⏹ Stop</button>
+      <button id="verifyBtn">✅ Verify All 122 Audio Files</button>
+      <a class="btn game" href="index.html">🎮 Open Game</a>
+    </div>
+    <div id="verifyResult"></div>
+  </div>
+</header>
+
+<div class="wrap jump-bar" id="jumpBar"></div>
+<main class="wrap" id="scenesRoot"></main>
+
+<div id="nowbar">
+  <button id="nowStop" class="stop">⏹</button>
+  <div id="nowText">
+    <div id="nowMain"></div>
+    <div id="nowSub"></div>
+  </div>
+  <span class="file-tag" id="nowFile"></span>
+</div>
+
+<script src="voices-he.js"></script>
+<script src="voices-en.js"></script>
+<script>
+const DATA = {"stats":{"total":122,"real":113,"realAdam":55,"realLeo":58,"realNarr":0,"fallback":9,"adam":55,"leo":58,"narr":9},"allIds":["1","2","3","4","plate-1","plate-2","mem-1","free-0a","free-0b","plate-3","plate-4","5","6","7","8","9","10","11","12","free-1a","free-1b","mem-2","13","14","15","16","17","free-2a","free-2b","mem-3","boss1-1","boss1-2","free-3a","free-3b","mem-4","40","41","42","43","18","19","20","21","22","23","gun1-1","gun1-2","44","45","46","47","mem-5","48","49","50","51","mem-6","boss2-1","boss2-2","mem-7","24","25","26","27","28","new1-1","new1-2","mem-8","gun2-1","gun2-2","mem-9","new2-1","new2-2","mem-10","new3-1","new3-2","mem-11","boss4-1","boss4-2","mem-12","new-1","new-2","new-3","new-4","boss3-1","boss3-2","new-5","new-6","boss5-1","boss5-2","29","30","31","32","33","34","35","36","37","38","39","plate-5","plate-6","plate-7","plate-8","plate-9","plate-10","plate-11","adam-jump1","adam-jump2","adam-jump3","adam-jump4","adam-jump5","adam-jump6","leo-jump1","leo-jump2","leo-jump3","leo-jump4","leo-jump5","leo-jump6","late-1","late-2"],"scenes":[{"key":"lv-0","num":"Lv 0","en":"Cabin","he":"בקתה","sky":"#f6b26b","ground":"#4f6b3a","badges":[{"k":"intro","label":"Start"}],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"1","sp":"L","en":"Wait… Adam? Is that you?","he":"אדם?","real":true,"src":"voice.zip/5861721273377235816.mp3"},{"id":"2","sp":"A","en":"Leo! You actually came.","he":"ליאו. באת.","real":true,"src":"adam voice/2026_12_22_18_19_38.mp3"},{"id":"3","sp":"L","en":"Course I did. Still remember our handshake?","he":"ברור שבאתי. עוד זוכר את לחיצת היד שלנו?","real":true,"src":"voice.zip/5861721273377235825.mp3"},{"id":"4","sp":"A","en":"Like I could forget. Three, two, one!","he":"איך אפשר לשכוח. שלוש, שתיים, אחת!","real":true,"src":"adam voice/2026_12_22_18_20_33.mp3"}]},{"triggerEn":"Walk past x=7","triggerHe":"כשמתקדמים ל־x=7","items":[{"id":"plate-1","sp":"L","en":"Look, by the cabin. Two plates on the floor.","he":"תראה, ליד הבקתה. שני לוחות על הרצפה.","real":true,"src":"לאו ניו/audio_2026-12-22_19-29-55.ogg"},{"id":"plate-2","sp":"A","en":"One each. Step on them, then the handshake!","he":"אחד לכל אחד. עולים עליהם, ואז לוחצים ידיים!","real":true,"src":"new adam hebrew.zip/2026_12_22_19_22_56.mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-1","sp":"N","en":"Tag until it got dark.","he":"משחקי תופסת עד שהחשיך.","real":false,"src":null,"fx":"Tag until dark"}]}]},{"key":"lv-1","num":"Lv 1","en":"Sky Spiral","he":"ספירלת השמיים","sky":"#f6b26b","ground":"#4f6b3a","badges":[{"k":"free","label":"Free 3D: walk"}],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"free-0a","sp":"A","en":"Look how high it goes!","he":"תראה כמה זה גבוה!","real":true,"src":"new adam hebrew.zip/2026_12_22_19_23_04.mp3"},{"id":"free-0b","sp":"L","en":"Two paths. Pick one!","he":"שתי דרכים. תבחר אחת!","real":true,"src":"לאו ניו/audio_2026-12-22_19-30-17.ogg"},{"id":"plate-3","sp":"A","en":"Wait. Do the handshake again. Get us out of here!","he":"רגע. בוא נעשה שוב את הלחיצה. תוציא אותנו מפה!","real":true,"src":"new adam hebrew.zip/2026_12_22_19_23_10.mp3"},{"id":"plate-4","sp":"L","en":"Okay. Three, two, one!","he":"טוב. שלוש, שתיים, אחת!","real":true,"src":"לאו ניו/audio_2026-12-22_19-30-35.ogg"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-1","sp":"N","en":"Tag until it got dark.","he":"משחקי תופסת עד שהחשיך.","real":false,"src":null,"fx":"Tag until dark"}]}]},{"key":"lv-2","num":"Lv 2","en":"World 2","he":"עולם 2","sky":"#1b2a4a","ground":"#55627a","badges":[],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"5","sp":"L","en":"Whoa, whoa! What just happened? Where are we?","he":"וואו! מה קרה עכשיו? איפה אנחנו?","real":true,"src":"voice.zip/5861721273377235827.mp3"},{"id":"6","sp":"A","en":"It’s the handshake. It has to be!","he":"זו לחיצת היד. זה חייב להיות זה!","real":true,"src":"adam voice/2026_12_22_18_21_08.mp3"},{"id":"7","sp":"L","en":"Okay… there’s an exit sign. Let’s get out of here.","he":"טוב… יש שלט יציאה. בוא נעוף מפה.","real":true,"src":"voice.zip/5861721273377235828.mp3"}]},{"triggerEn":"Walk past x=22","triggerHe":"כשמתקדמים ל־x=22","items":[{"id":"8","sp":"A","en":"Duck! We can crawl under this one.","he":"תתכופף! אפשר לזחול מתחת.","real":true,"src":"adam voice/2026_12_22_18_21_15.mp3"}]},{"triggerEn":"Walk past x=50","triggerHe":"כשמתקדמים ל־x=50","items":[{"id":"9","sp":"L","en":"Look at the floor. “Handshake standing on these.”","he":"תסתכל על הרצפה. ״ללחוץ ידיים כשעומדים פה.״","real":true,"src":"voice.zip/converted-audio (25).mp3"},{"id":"10","sp":"A","en":"That looks like a little kid wrote it.","he":"נראה כאילו ילד קטן כתב את זה.","real":true,"src":"adam voice/2026_12_22_18_21_21.mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"11","sp":"A","en":"Bet you can’t jump off that crate!","he":"בטוח שאתה לא מצליח לקפוץ מהארגז!","real":true,"src":"adam voice/2026_12_22_18_21_35.mp3","fx":"Jumping off the crate"},{"id":"12","sp":"L","en":"Oh yeah? Watch me!","he":"כן? תראה אותי!","real":true,"src":"voice.zip/converted-audio (27).mp3","fx":"Jumping off the crate"}]}]},{"key":"lv-3","num":"Lv 3","en":"Deep Reef","he":"השונית העמוקה","sky":"#0b5f8f","ground":"#c9b07a","badges":[{"k":"free","label":"Free 3D: swim"}],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"free-1a","sp":"L","en":"We’re underwater… and I can breathe!","he":"אנחנו מתחת למים… ואני נושם!","real":true,"src":"לאו ניו/audio_2026-12-22_19-30-42.ogg"},{"id":"free-1b","sp":"A","en":"Watch out for the jellyfish!","he":"זהירות מהמדוזות!","real":true,"src":"new adam hebrew.zip/2026_12_22_19_23_34.mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-2","sp":"L","en":"Our fort needs one more block!","he":"במבצר שלנו חסרה עוד קובייה!","real":true,"src":"voice.zip/5861721273377235890.mp3","fx":"Building a block fort"}]}]},{"key":"lv-4","num":"Lv 4","en":"Moon","he":"הירח","sky":"#02030a","ground":"#8d8d93","badges":[{"k":"moon","label":"Moon"}],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"13","sp":"L","en":"We’re on the Moon?! Good thing these suits have radios!","he":"אנחנו על הירח?! מזל שיש מכשירי קשר בחליפות!","real":true,"src":"voice.zip/converted-audio (26).mp3"},{"id":"14","sp":"A","en":"Stand on the plate and I’ll go through. Then we swap.","he":"תעמוד על הלוח ואני אעבור. אחר כך נתחלף.","real":true,"src":"adam voice/2026_12_22_18_22_36.mp3"}]},{"triggerEn":"Walk past x=21","triggerHe":"כשמתקדמים ל־x=21","items":[{"id":"15","sp":"L","en":"Huge crater. But up here, we can make that jump!","he":"מכתש ענק. אבל פה למעלה נצליח לקפוץ!","real":true,"src":"לאו ניו/audio_2026-12-22_19-30-48.ogg"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"16","sp":"L","en":"If one of us gets stuck, the other one waits.","he":"אם אחד מאיתנו נתקע, השני מחכה.","real":true,"src":"voice.zip/converted-audio (23).mp3","fx":"Grabbing hands"},{"id":"17","sp":"A","en":"Always. Promise.","he":"תמיד. מבטיח.","real":true,"src":"adam voice/2026_12_22_18_22_47.mp3","fx":"The handshake"}]}]},{"key":"lv-5","num":"Lv 5","en":"Hoop Sky","he":"שמי החישוקים","sky":"#8fd0f0","ground":"#dfe8f0","badges":[{"k":"free","label":"Free 3D: fly"}],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"free-2a","sp":"A","en":"We can fly!","he":"אנחנו עפים!","real":true,"src":"new adam hebrew.zip/2026_12_22_19_23_52.mp3"},{"id":"free-2b","sp":"L","en":"Through every hoop. Race you!","he":"דרך כל חישוק. תחרות!","real":true,"src":"לאו ניו/audio_2026-12-22_19-30-54.ogg"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-3","sp":"A","en":"We can just sit here. That’s fine too.","he":"אפשר פשוט לשבת פה. גם זה כיף.","real":true,"src":"adam voice/2026_12_22_18_35_56.mp3","fx":"Sitting by the shack"}]}]},{"key":"lv-6","num":"Lv 6","en":"Scrap Titan","he":"טיטאן הגרוטאות","sky":"#1b2a4a","ground":"#55627a","badges":[{"k":"boss","label":"Boss"}],"groups":[{"triggerEn":"Boss fight starts (x=0)","triggerHe":"תחילת קרב הבוס (x=0)","items":[{"id":"boss1-1","sp":"L","en":"That robot looks really angry!","he":"הרובוט הזה נראה ממש עצבני!","real":true,"src":"voice.zip/converted-audio (7).mp3"},{"id":"boss1-2","sp":"A","en":"Two buttons! We press them together.","he":"שני כפתורים! לוחצים ביחד.","real":true,"src":"adam voice/2026_12_22_18_32_47.mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-2","sp":"L","en":"Our fort needs one more block!","he":"במבצר שלנו חסרה עוד קובייה!","real":true,"src":"voice.zip/5861721273377235890.mp3","fx":"Building a block fort"}]}]},{"key":"lv-7","num":"Lv 7","en":"Gravity Vault","he":"כספת הכבידה","sky":"#2b1650","ground":"#4b4a7a","badges":[{"k":"free","label":"Free 3D: grav"}],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"free-3a","sp":"L","en":"The walls… you can walk on them!","he":"על הקירות… אפשר ללכת!","real":true,"src":"לאו ניו/audio_2026-12-22_19-48-43.ogg"},{"id":"free-3b","sp":"A","en":"The exit is on top of that tower.","he":"היציאה בראש המגדל ההוא.","real":true,"src":"new adam hebrew.zip/2026_12_22_19_23_58.mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-4","sp":"L","en":"One tap to finish. Always.","he":"הקשה אחת לסיום. תמיד.","real":true,"src":"voice.zip/5861721273377235891.mp3","fx":"The handshake"}]}]},{"key":"lv-8","num":"Lv 8","en":"Security Lasers (Swap)","he":"לייזרי אבטחה (החלפה)","sky":"#0b1026","ground":"#39405e","badges":[{"k":"power","label":"Power: swap"}],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"40","sp":"L","en":"Security lasers. Gold ones and red ones.","he":"לייזר של אבטחה. זהובים ואדומים.","real":true,"src":"לאו ניו/audio_2026-12-22_19-31-34.ogg"},{"id":"41","sp":"A","en":"I can walk straight through the gold ones!","he":"אני יכול לעבור דרך הזהובים!","real":true,"src":"adam voice/2026_12_22_18_31_11.mp3"},{"id":"42","sp":"L","en":"Go through, then we both do the handshake. Even from far away.","he":"תעבור, ואז שנינו עושים לחיצה. גם מרחוק.","real":true,"src":"voice.zip/5861721273377235908.mp3"}]},{"triggerEn":"First time using \"swap\" handshake power","triggerHe":"בפעם הראשונה שמשתמשים בכוח לחיצת היד (swap)","items":[{"id":"43","sp":"L","en":"No way, we swapped places!","he":"אין מצב, התחלפנו!","real":true,"src":"voice.zip/5861721273377235909.mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-3","sp":"A","en":"We can just sit here. That’s fine too.","he":"אפשר פשוט לשבת פה. גם זה כיף.","real":true,"src":"adam voice/2026_12_22_18_35_56.mp3","fx":"Sitting by the shack"}]}]},{"key":"lv-9","num":"Lv 9","en":"Broken Bridge","he":"הגשר השבור","sky":"#233452","ground":"#55627a","badges":[],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"18","sp":"A","en":"Great. The bridge is broken.","he":"יופי. הגשר שבור.","real":true,"src":"adam voice/2026_12_22_18_29_42.mp3"},{"id":"19","sp":"L","en":"Hang on, I can only see some of it.","he":"רגע, אני רואה רק חלק ממנו.","real":true,"src":"voice.zip/converted-audio (24).mp3"},{"id":"20","sp":"A","en":"I see different pieces! Tell me where to jump.","he":"אני רואה חלקים אחרים! תגיד לי לאן לקפוץ.","real":true,"src":"adam voice/2026_12_22_18_29_50.mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"21","sp":"N","en":"Leo! Come on, sweetheart, we’re waiting!","he":"ליאו! בוא, מתוק, מחכים לך!","real":false,"src":null,"fx":"Family car leaving"},{"id":"22","sp":"A","en":"Wait! We didn’t do the last tap!","he":"רגע! לא עשינו את ההקשה האחרונה!","real":true,"src":"adam voice/2026_12_22_18_29_59.mp3","fx":"Family car leaving"},{"id":"23","sp":"L","en":"Tomorrow! I promise!","he":"מחר! אני מבטיח!","real":true,"src":"voice.zip/converted-audio (22).mp3","fx":"Family car leaving"}]}]},{"key":"lv-10","num":"Lv 10","en":"Drone Swarm","he":"נחיל הרחפנים","sky":"#1b2a4a","ground":"#55627a","badges":[{"k":"boss","label":"Boss"}],"groups":[{"triggerEn":"Boss fight starts (x=0)","triggerHe":"תחילת קרב הבוס (x=0)","items":[{"id":"gun1-1","sp":"A","en":"Drones! You shoot the gold ones.","he":"רחפנים! אתה יורה בזהובים.","real":true,"src":"adam voice/2026_12_22_18_33_31.mp3"},{"id":"gun1-2","sp":"L","en":"And you take the red ones. Fire!","he":"ואתה באדומים. אש!","real":true,"src":"לאו ניו/audio_2026-12-22_19-31-41.ogg"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-4","sp":"L","en":"One tap to finish. Always.","he":"הקשה אחת לסיום. תמיד.","real":true,"src":"voice.zip/5861721273377235891.mp3","fx":"The handshake"}]}]},{"key":"lv-11","num":"Lv 11","en":"Gravity Ceiling (Flip)","he":"כבידה על התקרה (היפוך)","sky":"#2b1650","ground":"#4b4a7a","badges":[{"k":"power","label":"Power: flip"}],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"44","sp":"A","en":"That hole is way too big to jump.","he":"החור הזה גדול מדי לקפיצה.","real":true,"src":"adam voice/2026_12_22_18_31_17.mp3"},{"id":"45","sp":"L","en":"Gravity machines! And a road on the ceiling.","he":"מכונות כבידה! ויש דרך על התקרה.","real":true,"src":"voice.zip/converted-audio (17).mp3"},{"id":"46","sp":"A","en":"Handshake together. But watch where you’re standing!","he":"לחיצה ביחד. אבל שים לב איפה אתה עומד!","real":true,"src":"adam voice/2026_12_22_18_31_46.mp3"}]},{"triggerEn":"First time using \"flip\" handshake power","triggerHe":"בפעם הראשונה שמשתמשים בכוח לחיצת היד (flip)","items":[{"id":"47","sp":"L","en":"We’re upside down! This is insane!","he":"אנחנו הפוכים! זה מטורף!","real":true,"src":"voice.zip/converted-audio (15).mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-5","sp":"A","en":"Higher! You call that a jump?","he":"יותר גבוה! לזה אתה קורא קפיצה?","real":true,"src":"adam voice/2026_12_22_18_36_02.mp3","fx":"Jumping contest"}]}]},{"key":"lv-12","num":"Lv 12","en":"Giant Seesaw (Pull)","he":"נדנדה ענקית (משיכה)","sky":"#8fd0f0","ground":"#dfe8f0","badges":[{"k":"power","label":"Power: pull"}],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"48","sp":"L","en":"A giant seesaw! I’ll stand on the green end.","he":"נדנדה ענקית! אני אעמוד בקצה הירוק.","real":true,"src":"voice.zip/5861721273377235910.mp3"},{"id":"49","sp":"A","en":"And I’ll jump on the red one.","he":"ואני אקפוץ על האדום.","real":true,"src":"adam voice/2026_12_22_18_31_54.mp3"},{"id":"50","sp":"L","en":"Then handshake, and I’ll pull you over to me.","he":"אז נעשה לחיצה, ואני אמשוך אותך אליי.","real":true,"src":"voice.zip/converted-audio (18).mp3"}]},{"triggerEn":"First time using \"pull\" handshake power","triggerHe":"בפעם הראשונה שמשתמשים בכוח לחיצת היד (pull)","items":[{"id":"51","sp":"A","en":"You just yanked me across the sky!","he":"הרגע העפת אותי בשמיים!","real":true,"src":"adam voice/2026_12_22_18_32_02.mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-6","sp":"L","en":"Grab my hand, I’ve got you!","he":"תפוס לי את היד, אני מחזיק אותך!","real":true,"src":"voice.zip/5861721273377235892.mp3","fx":"Grabbing hands"}]}]},{"key":"lv-13","num":"Lv 13","en":"The Shadow","he":"הצל","sky":"#081024","ground":"#2c3a30","badges":[{"k":"boss","label":"Boss"}],"groups":[{"triggerEn":"Boss fight starts (x=0)","triggerHe":"תחילת קרב הבוס (x=0)","items":[{"id":"boss2-1","sp":"A","en":"It only chases one of us at a time.","he":"הוא רודף רק אחרי אחד מאיתנו כל פעם.","real":true,"src":"adam voice/2026_12_22_18_33_04.mp3"},{"id":"boss2-2","sp":"L","en":"So you run, and I smack it. Then we switch!","he":"אז אתה רץ ואני מחטיף לו. ואז מתחלפים!","real":true,"src":"voice.zip/converted-audio (9).mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-7","sp":"A","en":"Your turn. Jump off the crate!","he":"תורך. קפוץ מהארגז!","real":true,"src":"adam voice/2026_12_22_18_36_09.mp3","fx":"Jumping off the crate"}]}]},{"key":"lv-14","num":"Lv 14","en":"The Storm","he":"הסערה","sky":"#1a1c28","ground":"#3a3a45","badges":[{"k":"storm","label":"Storm"}],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"24","sp":"A","en":"No, no, not the storm. Run!","he":"לא, לא, לא הסערה. רוץ!","real":true,"src":"adam voice/2026_12_22_18_30_20.mp3"},{"id":"25","sp":"L","en":"What storm? Adam, what’s going on?","he":"איזו סערה? אדם, מה קורה?","real":true,"src":"voice.zip/5861721273377235905.mp3"},{"id":"26","sp":"A","en":"Just don’t stop!","he":"רק אל תעצור!","real":true,"src":"adam voice/2026_12_22_18_30_38.mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"27","sp":"N","en":"That night, in the pouring rain, one boy went back to the shack.","he":"באותו לילה, בגשם שוטף, ילד אחד חזר לבקתה.","real":false,"src":null,"fx":"Waiting in the rain"},{"id":"28","sp":"A","en":"He’ll come. I’ll just wait here for him.","he":"הוא יבוא. אני פשוט אחכה לו פה.","real":true,"src":"adam voice/2026_12_22_18_30_46.mp3","fx":"Waiting in the rain"}]}]},{"key":"lv-15","num":"Lv 15","en":"Bounce Pads","he":"משטחי קפיצה","sky":"#f6b26b","ground":"#4f6b3a","badges":[],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"new1-1","sp":"L","en":"Bouncy pads! Run onto one and fly.","he":"משטחי קפיצה! רצים על אחד ועפים.","real":true,"src":"voice.zip/converted-audio (6).mp3"},{"id":"new1-2","sp":"A","en":"Keep running while you’re in the air!","he":"תמשיך לרוץ כשאתה באוויר!","real":true,"src":"adam voice/2026_12_22_18_33_50.mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-8","sp":"A","en":"This is our castle. No grown-ups.","he":"זו הטירה שלנו. בלי מבוגרים.","real":true,"src":"adam voice/2026_12_22_18_36_13.mp3","fx":"Building a block fort"}]}]},{"key":"lv-16","num":"Lv 16","en":"Twin Crystals","he":"גבישים תאומים","sky":"#02030a","ground":"#8d8d93","badges":[{"k":"boss","label":"Boss"},{"k":"moon","label":"Moon"}],"groups":[{"triggerEn":"Boss fight starts (x=0)","triggerHe":"תחילת קרב הבוס (x=0)","items":[{"id":"gun2-1","sp":"L","en":"Giant crystals. One shot isn’t enough.","he":"גבישים ענקיים. ירייה אחת לא מספיקה.","real":true,"src":"לאו ניו/audio_2026-12-22_19-31-50.ogg"},{"id":"gun2-2","sp":"A","en":"Then we shoot together. Three, two, one!","he":"אז יורים ביחד. שלוש, שתיים, אחת!","real":true,"src":"adam voice/2026_12_22_18_33_38.mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-9","sp":"L","en":"You can’t catch me!","he":"לא תתפוס אותי!","real":true,"src":"voice.zip/5861721273377235914.mp3","fx":"Tag until dark"}]}]},{"key":"lv-17","num":"Lv 17","en":"Button Bridges","he":"גשרי כפתורים","sky":"#2b1650","ground":"#4b4a7a","badges":[],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"new2-1","sp":"A","en":"Stand on the button and a bridge appears.","he":"תעמוד על הכפתור ויופיע גשר.","real":true,"src":"adam voice/2026_12_22_18_34_04.mp3"},{"id":"new2-2","sp":"L","en":"I’ll hold it for you, then you hold it for me.","he":"אני אחזיק לך, ואז אתה תחזיק לי.","real":true,"src":"voice.zip/converted-audio (5).mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-10","sp":"L","en":"Same time tomorrow?","he":"מחר באותה שעה?","real":true,"src":"voice.zip/5861721273377235894.mp3","fx":"Sitting by the shack"}]}]},{"key":"lv-18","num":"Lv 18","en":"Disappearing Platforms","he":"פלטפורמות נעלמות","sky":"#0b1026","ground":"#39405e","badges":[],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"new3-1","sp":"L","en":"Those platforms keep disappearing!","he":"הפלטפורמות האלה כל הזמן נעלמות!","real":true,"src":"voice.zip/converted-audio.mp3"},{"id":"new3-2","sp":"A","en":"Watch the rhythm first, then jump.","he":"קודם תסתכל על הקצב, ואז תקפוץ.","real":true,"src":"adam voice/2026_12_22_18_34_12.mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-11","sp":"L","en":"Look, I can touch the sky!","he":"תראה, אני נוגע בשמיים!","real":true,"src":"voice.zip/5861721273377235895.mp3","fx":"Jumping contest"}]}]},{"key":"lv-19","num":"Lv 19","en":"Bomb Toad","he":"קרפדת הפצצות","sky":"#f6b26b","ground":"#4f6b3a","badges":[{"k":"boss","label":"Boss"}],"groups":[{"triggerEn":"Boss fight starts (x=0)","triggerHe":"תחילת קרב הבוס (x=0)","items":[{"id":"boss4-1","sp":"L","en":"That toad is huge! I’ve got an idea: bombs!","he":"הקרפדה הזאת ענקית! יש לי רעיון: פצצות!","real":true,"src":"voice.zip/5861721273377235888.mp3"},{"id":"boss4-2","sp":"A","en":"You grab one, pass it to me, and I deliver!","he":"אתה לוקח אחת, מוסר לי, ואני מביא!","real":true,"src":"adam voice/2026_12_22_18_35_30.mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-12","sp":"A","en":"That’s our handshake now.","he":"זאת הלחיצה שלנו מעכשיו.","real":true,"src":"adam voice/2026_12_22_18_36_20.mp3","fx":"The handshake"}]}]},{"key":"lv-20","num":"Lv 20","en":"Trampoline Run","he":"מסלול טרמפולינות","sky":"#f6b26b","ground":"#4f6b3a","badges":[],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"new-1","sp":"A","en":"Bounce pads! Just like my old trampoline.","he":"משטחי קפיצה! כמו הטרמפולינה הישנה שלי.","real":true,"src":"adam voice/2026_12_22_18_34_48.mp3"},{"id":"new-2","sp":"L","en":"Run onto the blue ones and fly!","he":"תרוץ על הכחולים ותעוף!","real":true,"src":"voice.zip/converted-audio (3).mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-1","sp":"N","en":"Tag until it got dark.","he":"משחקי תופסת עד שהחשיך.","real":false,"src":null,"fx":"Tag until dark"}]}]},{"key":"lv-21","num":"Lv 21","en":"Moving Floor","he":"הרצפה הזזה","sky":"#0b1026","ground":"#39405e","badges":[],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"new-3","sp":"L","en":"The floor is moving!","he":"הרצפה זזה!","real":true,"src":"voice.zip/converted-audio (4).mp3"},{"id":"new-4","sp":"A","en":"Wait for the platform, then jump on.","he":"חכה למשטח, ואז תקפוץ עליו.","real":true,"src":"adam voice/2026_12_22_18_35_03.mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-2","sp":"L","en":"Our fort needs one more block!","he":"במבצר שלנו חסרה עוד קובייה!","real":true,"src":"voice.zip/5861721273377235890.mp3","fx":"Building a block fort"}]}]},{"key":"lv-22","num":"Lv 22","en":"Storm Giant","he":"ענק הסערה","sky":"#1a1c28","ground":"#3a3a45","badges":[{"k":"boss","label":"Boss"}],"groups":[{"triggerEn":"Boss fight starts (x=0)","triggerHe":"תחילת קרב הבוס (x=0)","items":[{"id":"boss3-1","sp":"L","en":"Its eye opens when it charges up.","he":"העין שלו נפתחת כשהוא נטען.","real":true,"src":"voice.zip/converted-audio (8).mp3"},{"id":"boss3-2","sp":"A","en":"That’s when we do the handshake!","he":"אז עושים את לחיצת היד!","real":true,"src":"adam voice/2026_12_22_18_33_19.mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-3","sp":"A","en":"We can just sit here. That’s fine too.","he":"אפשר פשוט לשבת פה. גם זה כיף.","real":true,"src":"adam voice/2026_12_22_18_35_56.mp3","fx":"Sitting by the shack"}]}]},{"key":"lv-23","num":"Lv 23","en":"Open Island","he":"האי הפתוח","sky":"#f6b26b","ground":"#4f6b3a","badges":[{"k":"open","label":"Open Island"}],"groups":[{"triggerEn":"Level start (x=0)","triggerHe":"תחילת השלב (x=0)","items":[{"id":"new-5","sp":"A","en":"A whole island! The stars are hidden everywhere.","he":"אי שלם! הכוכבים מוסתרים בכל מקום.","real":true,"src":"adam voice/2026_12_22_18_35_12.mp3"},{"id":"new-6","sp":"L","en":"Find all six, then meet at the arrow!","he":"נמצא את כל השישה, ואז ניפגש ליד החץ!","real":true,"src":"voice.zip/5861721273377235886.mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-4","sp":"L","en":"One tap to finish. Always.","he":"הקשה אחת לסיום. תמיד.","real":true,"src":"voice.zip/5861721273377235891.mp3","fx":"The handshake"}]}]},{"key":"lv-24","num":"Lv 24","en":"The Forgetting","he":"השכחה","sky":"#081024","ground":"#2c3a30","badges":[{"k":"boss","label":"Boss"}],"groups":[{"triggerEn":"Boss fight starts (x=0)","triggerHe":"תחילת קרב הבוס (x=0)","items":[{"id":"boss5-1","sp":"A","en":"It’s eating our memories. Don’t let go of me.","he":"זה אוכל את הזיכרונות שלנו. אל תעזוב אותי.","real":true,"src":"adam voice/2026_12_22_18_35_45.mp3"},{"id":"boss5-2","sp":"L","en":"Never. Stretch our light right through it!","he":"אף פעם. נמתח את האור שלנו ישר דרכו!","real":true,"src":"voice.zip/converted-audio (1).mp3"}]},{"triggerEn":"Memory flashback (after finishing level)","triggerHe":"זיכרון פלאשבק (בסוף השלב)","items":[{"id":"mem-5","sp":"A","en":"Higher! You call that a jump?","he":"יותר גבוה! לזה אתה קורא קפיצה?","real":true,"src":"adam voice/2026_12_22_18_36_02.mp3","fx":"Jumping contest"}]}]},{"key":"lv-25","num":"Lv 25","en":"The Broken Shack (Finale)","he":"הבקתה השבורה (סיום)","sky":"#081024","ground":"#2c3a30","badges":[{"k":"finale","label":"Finale"}],"groups":[{"triggerEn":"Finale cutscene flashback (at x=9)","triggerHe":"פלאשבק סיום (ב־x=9)","items":[{"id":"29","sp":"N","en":"Adam and Leo lived two doors apart. Every day ended at this shack.","he":"אדם וליאו גרו במרחק שני בתים. כל יום נגמר בבקתה הזאת.","real":false,"src":null,"fx":"Playing around the shack"},{"id":"30","sp":"N","en":"They made up whole worlds, and a handshake that ended each game with one last tap.","he":"הם המציאו עולמות שלמים, ולחיצת יד שסיימה כל משחק בהקשה אחרונה.","real":false,"src":null,"fx":"Playing around the shack"},{"id":"31","sp":"N","en":"Then Leo’s dad got a job far away, and the family had to move.","he":"אז אבא של ליאו קיבל עבודה רחוק, והמשפחה נאלצה לעבור.","real":false,"src":null,"fx":"Family car leaving"},{"id":"32","sp":"L","en":"We’ll finish it tomorrow. I promise.","he":"מחר נסיים את זה. אני מבטיח.","real":true,"src":"voice.zip/converted-audio (20).mp3","fx":"Family car leaving"},{"id":"33","sp":"N","en":"But they left that same evening. For them, there was no tomorrow.","he":"אבל הם עזבו עוד באותו ערב. מחר כבר לא היה.","real":false,"src":null,"fx":"Family car leaving"},{"id":"34","sp":"A","en":"He promised. So I’ll wait.","he":"הוא הבטיח. אז אני אחכה.","real":true,"src":"adam voice/2026_12_22_18_30_52.mp3","fx":"Waiting in the rain"},{"id":"35","sp":"N","en":"That night, the storm brought the roof down.","he":"באותו לילה הסערה הפילה את הגג.","real":false,"src":null,"fx":"Storm collapses the roof"},{"id":"36","sp":"N","en":"Leo’s mum couldn’t bear to tell him. Adam never grew up.","he":"אמא של ליאו לא הצליחה לספר לו. אדם לא גדל לעולם.","real":false,"src":null,"fx":"Storm collapses the roof"}]},{"triggerEn":"After finale flashback (before final choice)","triggerHe":"אחרי פלאשבק הסיום (לפני הבחירה האחרונה)","items":[{"id":"37","sp":"L","en":"No… no. You’re standing right here.","he":"לא… לא. אתה עומד ממש פה.","real":true,"src":"voice.zip/converted-audio (21).mp3"},{"id":"38","sp":"A","en":"I’ve been waiting in our worlds. Finish the game and you get to go home. And I can go too.","he":"חיכיתי בעולמות שלנו. תסיים את המשחק ותחזור הביתה. וגם אני אוכל ללכת.","real":true,"src":"adam voice/2026_12_22_18_31_00.mp3"},{"id":"39","sp":"L","en":"Then come here. One last time. Ready when you are.","he":"אז בוא הנה. פעם אחרונה. כשאתה מוכן.","real":true,"src":"voice.zip/converted-audio (19).mp3"}]}]},{"key":"cond-fail","num":"Extra","en":"Failed Handshake Barks (World 1)","he":"לחיצת יד שנכשלה (עולם 1)","sky":"#f6b26b","ground":"#4f6b3a","badges":[{"k":"cond","label":"Conditional"}],"groups":[{"triggerEn":"1st failed handshake off the plates","triggerHe":"ניסיון לחיצה ראשון מחוץ ללוחות","items":[{"id":"plate-5","sp":"L","en":"…Nothing happened.","he":"…לא קרה כלום.","real":true,"src":"לאו ניו/audio_2026-12-22_19-31-58.ogg"},{"id":"plate-6","sp":"A","en":"Try again. Slower this time.","he":"עוד פעם. הפעם לאט.","real":true,"src":"new adam hebrew.zip/2026_12_22_19_24_15.mp3"}]},{"triggerEn":"2nd failed handshake off the plates","triggerHe":"ניסיון לחיצה שני מחוץ ללוחות","items":[{"id":"plate-7","sp":"L","en":"Still nothing! Why did it work at the cabin?","he":"עדיין כלום! למה זה עבד ליד הבקתה?","real":true,"src":"לאו ניו/audio_2026-12-22_19-32-02.ogg"},{"id":"plate-8","sp":"A","en":"We were standing on those two plates.","he":"עמדנו על שני הלוחות ההם.","real":true,"src":"new adam hebrew.zip/2026_12_22_19_24_22.mp3"},{"id":"plate-9","sp":"L","en":"So it only works on the platforms!","he":"אז זה עובד רק על הפלטפורמות!","real":true,"src":"לאו ניו/audio_2026-12-22_19-32-06.ogg"},{"id":"plate-10","sp":"A","en":"Then there have to be two more. Let’s find them.","he":"אז בטח יש עוד שתיים. בוא נמצא אותן.","real":true,"src":"new adam hebrew.zip/2026_12_22_19_24_27.mp3"}]},{"triggerEn":"3rd+ failed handshake off the plates","triggerHe":"ניסיון לחיצה שלישי ומעלה","items":[{"id":"plate-11","sp":"L","en":"Not here. We need the plates.","he":"לא כאן. צריך את הלוחות.","real":true,"src":"לאו ניו/audio_2026-12-22_19-32-11.ogg"}]}]},{"key":"cond-jump","num":"Extra","en":"Jump Encouragement Barks","he":"עידוד לקפיצה (כשחבר מתעכב)","sky":"#1b2a4a","ground":"#55627a","badges":[{"k":"cond","label":"Conditional"}],"groups":[{"triggerEn":"When Leo waits 2.5s for Adam at a gap/crate","triggerHe":"כשאדם מחכה לליאו 2.5 שניות ליד בור או ארגז","items":[{"id":"adam-jump1","sp":"A","en":"Come on, just jump!","he":"נו, פשוט תקפוץ!","real":true,"src":"adam voice/2026_12_22_18_32_09.mp3"},{"id":"adam-jump2","sp":"A","en":"You can make it. I believe in you.","he":"אתה יכול. אני מאמין בך.","real":true,"src":"adam voice/2026_12_22_18_32_14.mp3"},{"id":"adam-jump3","sp":"A","en":"Don’t look down, look at me!","he":"אל תסתכל למטה, תסתכל עליי!","real":true,"src":"adam voice/2026_12_22_18_32_21.mp3"},{"id":"adam-jump4","sp":"A","en":"Take a little run first!","he":"תיקח קצת תנופה!","real":true,"src":"adam voice/2026_12_22_18_32_27.mp3"},{"id":"adam-jump5","sp":"A","en":"I’m waiting… I’m good at waiting.","he":"אני מחכה… אני טוב בלחכות.","real":true,"src":"adam voice/2026_12_22_18_32_35.mp3"},{"id":"adam-jump6","sp":"A","en":"It’s just like jumping the creek!","he":"זה בדיוק כמו לקפוץ מעל הנחל!","real":true,"src":"adam voice/2026_12_22_18_32_42.mp3"}]},{"triggerEn":"When Adam waits 2.5s for Leo at a gap/crate","triggerHe":"כשליאו מחכה לאדם 2.5 שניות ליד בור או ארגז","items":[{"id":"leo-jump1","sp":"L","en":"Bro, are you jumping or what?","he":"אחי, אתה קופץ או מה?","real":true,"src":"voice.zip/converted-audio (10).mp3"},{"id":"leo-jump2","sp":"L","en":"Today would be nice!","he":"היום היה נחמד!","real":true,"src":"voice.zip/converted-audio (12).mp3"},{"id":"leo-jump3","sp":"L","en":"It’s like two steps. Go!","he":"זה איזה שני צעדים. קדימה!","real":true,"src":"voice.zip/converted-audio (11).mp3"},{"id":"leo-jump4","sp":"L","en":"Don’t tell me you’re scared now.","he":"אל תגיד לי שאתה מפחד עכשיו.","real":true,"src":"voice.zip/converted-audio (16).mp3"},{"id":"leo-jump5","sp":"L","en":"I’m counting. Two and a half…","he":"אני סופר. אחת, שתיים, שלוש.","real":true,"src":"voice.zip/converted-audio (13).mp3"},{"id":"leo-jump6","sp":"L","en":"If you fall, I’m so laughing.","he":"אם תיפול, אני אקרע מצחוק.","real":true,"src":"voice.zip/converted-audio (14).mp3"}]}]},{"key":"cond-late","num":"Extra","en":"Late Catch-Up Barks","he":"תגובות אחרי שנופלים פעמיים ועוברים","sky":"#233452","ground":"#55627a","badges":[{"k":"cond","label":"Conditional"}],"groups":[{"triggerEn":"After failing twice and finally clearing the section","triggerHe":"אחרי 2 נפילות והצלחה לעבור את הקטע","items":[{"id":"late-1","sp":"A","en":"What took you so long?","he":"מה לקח לך כל כך הרבה זמן?","real":true,"src":"adam voice/2026_12_22_18_35_21.mp3"},{"id":"late-2","sp":"L","en":"Finally! It’s about time.","he":"סוף סוף! הגיע הזמן.","real":true,"src":"voice.zip/converted-audio (2).mp3"}]}]}]};
+
+let lang = 'he';
+let filter = 'all';
+let queue = [];
+let activeKey = null;
+let audio = new Audio();
+audio.preload = 'auto';
+let gapTimer = null;
+
+const spLabel = (sp) => lang === 'he'
+  ? (sp === 'A' ? 'אדם' : sp === 'L' ? 'ליאו' : 'מספרת')
+  : (sp === 'A' ? 'Adam' : sp === 'L' ? 'Leo' : 'Narrator');
+
+const folder = () => lang === 'he' ? 'voices-he/' : 'voices/';
+const audioSrc = (id) => {
+  const pack = lang === 'he' ? window.VOICES_HE : window.VOICES_EN;
+  return (pack && pack[id]) || (folder() + id + '.mp3');
+};
+const bundleName = () => {
+  const pack = lang === 'he' ? window.VOICES_HE : window.VOICES_EN;
+  return pack ? (lang === 'he' ? 'voices-he.js' : 'voices-en.js') : folder();
+};
+
+function updateStats() {
+  const s = DATA.stats;
+  document.getElementById('statsLine').innerHTML =
+    `<b>${s.real} / ${s.total} Real Human Recordings</b> (${s.realAdam} Adam · ${s.realLeo} Leo) · <span class="ai">${s.fallback} AI Fallback</span>`;
+  document.querySelector('[data-f="all"]').textContent = `All (${s.total})`;
+  document.querySelector('[data-f="real"]').textContent = `🎙️ Real (${s.real})`;
+  document.querySelector('[data-f="ai"]').textContent = `🤖 AI Fallback (${s.fallback})`;
+  document.querySelector('[data-f="A"]').textContent = `Adam (${s.adam})`;
+  document.querySelector('[data-f="L"]').textContent = `Leo (${s.leo})`;
+  document.querySelector('[data-f="N"]').textContent = `Narrator (${s.narr})`;
+}
+
+function matchFilter(it) {
+  if (filter === 'all') return true;
+  if (filter === 'real') return it.real;
+  if (filter === 'ai') return !it.real;
+  return it.sp === filter;
+}
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function render() {
+  const root = document.getElementById('scenesRoot');
+  const jump = document.getElementById('jumpBar');
+  let html = '';
+  let jHtml = '';
+  let shownScenes = 0;
+
+  for (const sc of DATA.scenes) {
+    const groupsHtml = [];
+    let scTotal = 0, scReal = 0;
+    const scQueue = [];
+
+    for (const g of sc.groups) {
+      const items = g.items.filter(matchFilter);
+      if (!items.length) continue;
+      scTotal += items.length;
+      scReal += items.filter(x => x.real).length;
+      const rows = items.map((it, idx) => {
+        const key = `${sc.key}__${g.triggerEn}__${it.id}__${idx}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+        scQueue.push({ key, it, scene: sc, trigger: g });
+        const file = folder() + it.id + '.mp3';
+        const isPlaying = activeKey === key;
+        const badgeCls = (lang === 'he' && it.real) ? 'real' : 'ai';
+        const badgeTxt = (lang === 'he' && it.real)
+          ? '🎙️ Real Recording'
+          : (lang === 'en' && it.real) ? '🤖 EN TTS (HE is Real)' : '🤖 AI Fallback';
+        return `<div class="row${isPlaying ? ' playing' : ''}" id="row-${key}" data-key="${key}">
+          <button class="play-btn" title="Play ${esc(file)}" onclick="playSingle('${key}')">${isPlaying ? '⏹' : '▶'}</button>
+          <div class="line-body">
+            <div class="line-top">
+              <span class="sp ${it.sp}">${spLabel(it.sp)}</span>
+              <span class="src-badge ${badgeCls}">${badgeTxt}</span>
+              ${it.fx ? `<span class="fx-tag">🎬 ${esc(it.fx)}</span>` : ''}
+              <span class="file-tag">${esc(file)}</span>
+            </div>
+            <div class="he-txt">${esc(it.he)}</div>
+            <div class="en-txt">${esc(it.en)}</div>
+            ${it.real ? `<div class="src-raw">source: ${esc(it.src)}</div>` : ''}
+            <div class="progress"><i></i></div>
+          </div>
+          <div class="row-right">${it.id}.mp3</div>
+        </div>`;
+      }).join('');
+      groupsHtml.push(`<div class="group-head"><span>${esc(g.triggerEn)}</span><span dir="rtl">${esc(g.triggerHe)}</span></div>${rows}`);
+    }
+
+    if (!groupsHtml.length) continue;
+    shownScenes++;
+    jHtml += `<a href="#${sc.key}">${esc(sc.num)}: ${esc(sc.en.split(' ')[0])}</a>`;
+    const badges = sc.badges.map(b => `<span class="badge ${b.k}">${esc(b.label)}</span>`).join('');
+    html += `<section class="scene" id="${sc.key}">
+      <div class="theme-bar" style="background:linear-gradient(90deg,${sc.sky},${sc.ground})"></div>
+      <div class="scene-head">
+        <div class="scene-title">
+          <span class="lv-num">${esc(sc.num)}</span>
+          <h2>${esc(sc.en)}</h2>
+          <span class="he-name">${esc(sc.he)}</span>
+          ${badges}
+        </div>
+        <div class="scene-meta">
+          <span>${scReal}/${scTotal} real</span>
+          <button class="primary" onclick="playScene('${sc.key}')">▶ Play Scene</button>
+        </div>
+      </div>
+      ${groupsHtml.join('')}
+    </section>`;
+  }
+
+  jump.innerHTML = jHtml;
+  root.innerHTML = shownScenes ? html : '<div class="empty">No lines match this filter.</div>';
+}
+
+function getAllVisibleEntries() {
+  const list = [];
+  for (const sc of DATA.scenes) {
+    for (const g of sc.groups) {
+      g.items.filter(matchFilter).forEach((it, idx) => {
+        const key = `${sc.key}__${g.triggerEn}__${it.id}__${idx}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+        list.push({ key, it, scene: sc, trigger: g });
+      });
+    }
+  }
+  return list;
+}
+
+function stopPlayback() {
+  clearTimeout(gapTimer);
+  queue = [];
+  audio.onended = audio.onerror = audio.ontimeupdate = null;
+  try { audio.pause(); audio.currentTime = 0; } catch (e) {}
+  if (activeKey) {
+    const old = document.getElementById('row-' + activeKey);
+    if (old) {
+      old.classList.remove('playing');
+      old.querySelector('.play-btn').textContent = '▶';
+      old.querySelector('.progress > i').style.width = '0%';
+    }
+  }
+  activeKey = null;
+  document.getElementById('nowbar').classList.remove('show');
+}
+
+function playEntry(entry) {
+  if (activeKey) {
+    const prev = document.getElementById('row-' + activeKey);
+    if (prev) {
+      prev.classList.remove('playing');
+      prev.querySelector('.play-btn').textContent = '▶';
+      prev.querySelector('.progress > i').style.width = '0%';
+    }
+  }
+  activeKey = entry.key;
+  const row = document.getElementById('row-' + entry.key);
+  if (row) {
+    row.classList.add('playing');
+    row.querySelector('.play-btn').textContent = '⏹';
+    row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  const file = folder() + entry.it.id + '.mp3';
+  const mainTxt = (lang === 'he' ? entry.it.he : entry.it.en);
+  const nowMain = document.getElementById('nowMain');
+  nowMain.textContent = spLabel(entry.it.sp) + ': ' + mainTxt;
+  nowMain.dir = lang === 'he' ? 'rtl' : 'ltr';
+  document.getElementById('nowSub').textContent = entry.scene.num + ' · ' + entry.scene.en + ' — ' + entry.trigger.triggerEn;
+  document.getElementById('nowFile').textContent = file;
+  document.getElementById('nowbar').classList.add('show');
+
+  audio.src = audioSrc(entry.it.id);
+  audio.ontimeupdate = () => {
+    if (!row || !isFinite(audio.duration) || !audio.duration) return;
+    row.querySelector('.progress > i').style.width = ((audio.currentTime / audio.duration) * 100).toFixed(1) + '%';
+  };
+  audio.onended = () => nextInQueue();
+  audio.onerror = () => {
+    document.getElementById('nowSub').textContent = 'ERROR loading ' + file;
+    nextInQueue();
+  };
+  audio.play().catch(() => nextInQueue());
+}
+
+function nextInQueue() {
+  clearTimeout(gapTimer);
+  if (!queue.length) {
+    stopPlayback();
+    return;
+  }
+  gapTimer = setTimeout(() => {
+    const next = queue.shift();
+    if (next) playEntry(next);
+  }, 220);
+}
+
+window.playSingle = (key) => {
+  if (activeKey === key) { stopPlayback(); return; }
+  const entry = getAllVisibleEntries().find(e => e.key === key);
+  if (!entry) return;
+  stopPlayback();
+  playEntry(entry);
+};
+
+window.playScene = (sceneKey) => {
+  const entries = getAllVisibleEntries().filter(e => e.scene.key === sceneKey);
+  if (!entries.length) return;
+  stopPlayback();
+  const first = entries.shift();
+  queue = entries;
+  playEntry(first);
+};
+
+document.getElementById('playAll').onclick = () => {
+  const entries = getAllVisibleEntries();
+  if (!entries.length) return;
+  stopPlayback();
+  const first = entries.shift();
+  queue = entries;
+  playEntry(first);
+};
+
+document.getElementById('stopAll').onclick = stopPlayback;
+document.getElementById('nowStop').onclick = stopPlayback;
+
+document.getElementById('langHe').onclick = () => {
+  lang = 'he';
+  document.getElementById('langHe').classList.add('active');
+  document.getElementById('langEn').classList.remove('active');
+  stopPlayback();
+  render();
+};
+
+document.getElementById('langEn').onclick = () => {
+  lang = 'en';
+  document.getElementById('langEn').classList.add('active');
+  document.getElementById('langHe').classList.remove('active');
+  stopPlayback();
+  render();
+};
+
+document.querySelectorAll('[data-f]').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('[data-f]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    filter = btn.dataset.f;
+    stopPlayback();
+    render();
+  };
+});
+
+document.getElementById('verifyBtn').onclick = async () => {
+  const box = document.getElementById('verifyResult');
+  const dir = bundleName();
+  const ids = DATA.allIds;
+  box.className = 'run';
+  box.textContent = `Checking 0/${ids.length} files in ${dir}...`;
+  let ok = 0;
+  const failed = [];
+  const checkOne = (id) => new Promise((resolve) => {
+    const a = new Audio();
+    a.preload = 'metadata';
+    let done = false;
+    const finish = (good, reason) => {
+      if (done) return;
+      done = true;
+      a.onloadedmetadata = a.onerror = null;
+      a.src = '';
+      if (good) ok++; else failed.push(id + '.mp3 (' + reason + ')');
+      resolve();
+    };
+    const timer = setTimeout(() => finish(false, 'timeout'), 6000);
+    a.onloadedmetadata = () => { clearTimeout(timer); finish(isFinite(a.duration) && a.duration > 0, 'bad duration'); };
+    a.onerror = () => { clearTimeout(timer); finish(false, 'load error'); };
+    a.src = audioSrc(id);
+  });
+
+  // Check in batches of 10 so browsers don't choke
+  for (let i = 0; i < ids.length; i += 10) {
+    await Promise.all(ids.slice(i, i + 10).map(checkOne));
+    box.textContent = `Checking ${Math.min(i + 10, ids.length)}/${ids.length} files in ${dir}...`;
+  }
+  if (!failed.length) {
+    box.className = 'ok';
+    box.textContent = `✅ ${ok}/${ids.length} OK in ${dir} — every single voice file loaded with valid audio duration!`;
+  } else {
+    box.className = 'err';
+    box.textContent = `❌ ${ok}/${ids.length} OK in ${dir}. Failed: ${failed.join(', ')}`;
+  }
+};
+
+updateStats();
+render();
+</script>
+</body>
+</html>
